@@ -1,0 +1,506 @@
+{
+  "name": "monitoring-workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        16
+      ],
+      "id": "8a3a8aa1-31d5-4966-8b3c-16e66cf695a2",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:19999/api/v1/data?chart=system.cpu&after=-60&points=1&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        -176
+      ],
+      "id": "513ad3fa-01cb-486d-8e4e-6b5d98cf9db0",
+      "name": "Fetch CPU Usage"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\nconst labels = item.labels;\nconst row = item.data[0];\n\nconst values = Object.fromEntries(\n  labels.map((label, index) => [label, row[index]])\n);\n\nconst cpuUsagePercent =\n  values.user +\n  values.system +\n  values.nice +\n  values.iowait +\n  values.irq +\n  values.softirq +\n  values.steal +\n  values.guest +\n  values.guest_nice;\n\nconst readableTime = new Date(values.time * 1000).toLocaleString(\"en-MY\", {\n  timeZone: \"Asia/Kuala_Lumpur\",\n  hour: \"2-digit\",\n  minute: \"2-digit\",\n  second: \"2-digit\",\n  hour12: false,\n});\nreturn [\n  {\n    json: {\n      timestamp: values.time,\n      time: readableTime,\n      cpu_usage_percent: Number(cpuUsagePercent.toFixed(1)),\n      raw: values,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -176
+      ],
+      "id": "68a448ad-70d5-4fab-bbab-07291fee96b5",
+      "name": "Convert CPU Usage"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:19999/api/v1/data?chart=system.ram&after=-60&points=1&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        16
+      ],
+      "id": "2b1ac8af-d903-4228-a3d3-89d9aaee0c4a",
+      "name": "Fetch RAM Usage"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\nconst labels = item.labels;\nconst row = item.data[0];\n\nconst values = Object.fromEntries(\n  labels.map((label, index) => [label, row[index]])\n);\n\nconst totalRam =\n  values.free +\n  values.used +\n  values.cached +\n  values.buffers;\n\nconst ramUsagePercent = (values.used / totalRam) * 100;\n\nconst readableTime = new Date(values.time * 1000).toLocaleTimeString(\"en-MY\", {\n  timeZone: \"Asia/Kuala_Lumpur\",\n  hour: \"2-digit\",\n  minute: \"2-digit\",\n  second: \"2-digit\",\n  hour12: false,\n});\n\nreturn [\n  {\n    json: {\n      timestamp: values.time,\n      time: readableTime,\n      ram_usage_percent: Number(ramUsagePercent.toFixed(1)),\n      ram_used_gb: Number((values.used/1000).toFixed(1)),\n      ram_total_gb: Number((totalRam/1000).toFixed(1)),\n      raw: values,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        16
+      ],
+      "id": "d41db07c-cfdc-4175-a85b-89f9957a3aa0",
+      "name": "Convert RAM Usage"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:19999/api/v1/data?chart=disk_space./&after=-60&points=1&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        208
+      ],
+      "id": "43c4f8ea-9c6c-470d-a309-2041f8157660",
+      "name": "Fetch Disk Usage"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\nconst labels = item.labels;\nconst row = item.data[0];\n\nconst values = Object.fromEntries(\n  labels.map((label, index) => [label, row[index]])\n);\n\nconst used = values.used ?? 0;\nconst avail = values.avail ?? 0;\nconst reservedForRoot = values.reserved_for_root ?? 0;\n\nconst totalDisk = used + avail + reservedForRoot;\nconst diskUsagePercent = totalDisk > 0 ? (used / totalDisk) * 100 : 0;\n\nconst readableTime = new Date(values.time * 1000).toLocaleTimeString(\"en-MY\", {\n  timeZone: \"Asia/Kuala_Lumpur\",\n  hour: \"2-digit\",\n  minute: \"2-digit\",\n  second: \"2-digit\",\n  hour12: false,\n});\n\nreturn [\n  {\n    json: {\n      timestamp: values.time,\n      time: readableTime,\n      disk_path: \"/\",\n      disk_usage_percent: Number(diskUsagePercent.toFixed(1)),\n      disk_used_gb: Number(used.toFixed(1)),\n      disk_available_gb: Number(avail.toFixed(1)),\n      disk_total_gb: Number(totalDisk.toFixed(1)),\n      raw: values,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        208
+      ],
+      "id": "33c5f7bc-bdda-4759-98eb-31aaf7278b95",
+      "name": "Convert Disk Usage"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "0e2a3665-98e3-4e4b-b136-991d8f0fd959",
+      "name": "Merge Usage Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(item => item.json);\n\nconst cpuItem = items.find(item => item.cpu_usage_percent !== undefined);\nconst ramItem = items.find(item => item.ram_usage_percent !== undefined);\nconst diskItem = items.find(item => item.disk_usage_percent !== undefined);\n\nconst ramUsed = ramItem?.ram_used_gb + \"/\" + ramItem?.ram_total_gb + \"GB\";\nconst diskUsed = diskItem?.disk_used_gb + \"/\" + diskItem?.disk_total_gb + \"GB\";\nconst diskAvailable = diskItem?.disk_available_gb + \"GB\";\n\nconst cpuUsage = cpuItem?.cpu_usage_percent ?? 0;\nconst ramUsage = ramItem?.ram_usage_percent ?? 0;\nconst diskUsage = diskItem?.disk_usage_percent ?? 0;\n\nlet alertNeed = false;\n\nlet cpuStatus = `${cpuUsage}% OK`;\nlet ramStatus = `${ramUsage}% OK`;\nlet diskStatus = `${diskUsage}% OK`;\n\nconst diagnosisEndpoints = [];\n\nif (cpuUsage > 80) {\n  alertNeed = true;\n  cpuStatus = `${cpuUsage}% HIGH`;\n  diagnosisEndpoints.push(\"cpu\");\n}\n\nif (ramUsage > 85) {\n  alertNeed = true;\n  ramStatus = `${ramUsage}% HIGH`;\n  diagnosisEndpoints.push(\"ram\");\n}\n\nif (diskUsage > 85) {\n  alertNeed = true;\n  diskStatus = `${diskUsage}% HIGH`;\n  diagnosisEndpoints.push(\"disk\");\n}\n\nreturn [\n  {\n    json: {\n      alertNeed,\n      cpuStatus,\n      ramStatus,\n      ramUsed,\n      diskStatus,\n      diskUsed,\n      diskAvailable,\n      time: cpuItem?.time ?? ramItem?.time ?? diskItem?.time,\n      diagnosisEndpoints\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        16
+      ],
+      "id": "79eac54f-2b33-4159-a082-b89b806a8472",
+      "name": "Check Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2bff4d41-da61-4368-bd7d-3c200a5e158f",
+              "leftValue": "={{ $json.alertNeed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        16
+      ],
+      "id": "f56f2cc0-7b25-4c96-a271-0194b02d34ef",
+      "name": "Check alertNeed"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nreturn data.diagnosisEndpoints.map(type => ({\n  json: {\n    diagnosisType: type,\n    diagnosisUrl: `http://host.docker.internal:18080/diagnose/${type}`,\n  },\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        -128
+      ],
+      "id": "85232a48-bc2a-4167-b204-693d56619f5a",
+      "name": "Generate Request URLs"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.diagnosisUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        -128
+      ],
+      "id": "c14d4292-5849-4bfd-a9bb-d97164103a55",
+      "name": "Request Diagnosis Reports",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {}
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1792,
+        -48
+      ],
+      "id": "27982e5d-2024-4a19-b34f-72d936caa478",
+      "name": "Merge Diagnosis with Alert Summary"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(item => item.json);\nconst alertSummary = items.find(item => item.alertNeed !== undefined);\n\nconst diagnosisItems = items.filter(item =>\n  item.endpoint?.startsWith(\"/diagnose/\")\n);\n\nconst diagnosisText = diagnosisItems\n  .map(item => {\n    const diagnosis = item.diagnosis ?? item;\n    const type = item.diagnosisType?.toUpperCase()\n      ?? diagnosis.endpoint?.replace(\"/diagnose/\", \"\").toUpperCase()\n      ?? \"UNKNOWN\";\n\n    return [\n      `=== ${type} DIAGNOSIS RESULT ===`,\n      `Status: ${diagnosis.ok ? \"OK\" : \"FAILED\"}`,\n      `Duration: ${diagnosis.duration_ms ?? \"N/A\"}ms`,\n      diagnosis.stdout ? `STDOUT:\\n${diagnosis.stdout}` : \"\",\n      diagnosis.stderr ? `STDERR:\\n${diagnosis.stderr}` : \"\",\n    ]\n      .filter(Boolean)\n      .join(\"\\n\");\n  })\n  .join(\"\\n\\n\");\n\nconst prompt = `\nYou are an SRE assistant helping diagnose a server incident.\n\nMonitoring alert:\n- Time: ${alertSummary?.time}\n- CPU: ${alertSummary?.cpuStatus}\n- RAM: ${alertSummary?.ramStatus}\n- Disk: ${alertSummary?.diskStatus}\n- RAM usage: ${alertSummary?.ramUsed}\n- Disk usage: ${alertSummary?.diskUsed}\n- Available disk: ${alertSummary?.diskAvailable}\n\nDiagnosis output:\n${diagnosisText}\n\nAnalyze the alert and diagnosis output.\nBe concise. Do not exceed 6 bullet points total.\nDo not explain normal metrics unless relevant.\nDo not mention false positives unless thresholds are suspicious.\nDo not invent facts.\n\nReturn exactly this format:\n\nSeverity: Low | Medium | High\n\nCause: one sentence\n\nEvidence:\n- max 2 bullets\n\nAction:\n- max 2 bullets\n`.trim();\n\nreturn [\n  {\n    json: {\n      llmPrompt: prompt\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        -48
+      ],
+      "id": "3a890325-d426-4714-8c18-eda00878f335",
+      "name": "Build Prompt"
+    },   
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.llmPrompt }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2240,
+        -48
+      ],
+      "id": "98e6f582-f2a1-46ae-8b03-8d8e8e2a2844",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        2320,
+        176
+      ],
+      "id": "be8091ba-0159-472c-a682-b64cb4b01556",
+      "name": "DeepSeek Chat Model",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "text": "=Server Alert\nTime: {{ $('Check Status').item.json.time }}\n\nCPU: {{ $('Check Status').item.json.cpuStatus }}\nRAM: {{ $('Check Status').item.json.ramStatus }}\nDisk: {{ $('Check Status').item.json.diskStatus }}\n\nRAM Usage: {{ $('Check Status').item.json.ramUsed }}\nDisk Usage: {{ $('Check Status').item.json.diskUsed }}\nAvailable Disk: {{ $('Check Status').item.json.diskAvailable }}\n\nDiagnosis:\n{{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2592,
+        -48
+      ],
+      "id": "c92917e1-8f4f-456a-9bc7-dfe8588433c9",
+      "name": "Send alert message",
+      "webhookId": "",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "text": "=Server Health Check\nTime: {{ $json.time }}\n\nCPU: {{ $json.cpuStatus }}\nRAM: {{ $json.ramStatus }}\nDisk: {{ $json.diskStatus }}\n\nRAM Usage: {{ $json.ramUsed }}\nDisk Usage: {{ $json.diskUsed }}\nAvailable Disk: {{ $json.diskAvailable }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        160
+      ],
+      "id": "10ae40a4-f2ae-4f93-80e9-93e6d3f95ec6",
+      "name": "Send log message",
+      "webhookId": "",
+      "credentials": {},
+      "disabled": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch CPU Usage",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch RAM Usage",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Disk Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch CPU Usage": {
+      "main": [
+        [
+          {
+            "node": "Convert CPU Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch RAM Usage": {
+      "main": [
+        [
+          {
+            "node": "Convert RAM Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Disk Usage": {
+      "main": [
+        [
+          {
+            "node": "Convert Disk Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert RAM Usage": {
+      "main": [
+        [
+          {
+            "node": "Merge Usage Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Convert CPU Usage": {
+      "main": [
+        [
+          {
+            "node": "Merge Usage Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert Disk Usage": {
+      "main": [
+        [
+          {
+            "node": "Merge Usage Data",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Usage Data": {
+      "main": [
+        [
+          {
+            "node": "Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status": {
+      "main": [
+        [
+          {
+            "node": "Check alertNeed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check alertNeed": {
+      "main": [
+        [
+          {
+            "node": "Generate Request URLs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge Diagnosis with Alert Summary",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Send log message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Request URLs": {
+      "main": [
+        [
+          {
+            "node": "Request Diagnosis Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Diagnosis Reports": {
+      "main": [
+        [
+          {
+            "node": "Merge Diagnosis with Alert Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Diagnosis with Alert Summary": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send alert message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3715ed0d-5404-4229-9b19-dfcaa106992b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": ""
+  },
+  "nodeGroups": [],
+  "id": "uENBBq6QV8jwSl8k",
+  "tags": []
+}
